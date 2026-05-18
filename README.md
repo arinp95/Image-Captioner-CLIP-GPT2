@@ -186,23 +186,7 @@ This enables qualitative comparison between deterministic and probabilistic sequ
 
 # 🧪 Example Outputs
 
-## Greedy Decoding
-
-```text
-A red and white car is parked in front of a mountain.
-```
-
-## Beam Search (k=3)
-
-```text
-A red sports car is parked in front of a mountain.
-```
-
-## Beam Search (k=5)
-
-```text
-A red sports car is parked in front of a mountain.
-```
+<img width="1595" height="872" alt="huggingface co_spaces_arinx_image-captioner-clip-gpt2" src="https://github.com/user-attachments/assets/0ac67b92-84c8-4bdc-be34-cdf18d0d2806" />
 
 ---
 
