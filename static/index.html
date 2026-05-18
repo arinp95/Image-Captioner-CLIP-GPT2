@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CLIP-GPT2 Image Captioner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-1: #e0eafc;
+            --bg-2: #cfdef3;
+            --glass: rgba(255, 255, 255, 0.34);
+            --glass-strong: rgba(255, 255, 255, 0.42);
+            --text-primary: #1f2f5c;
+            --text-secondary: #5b6b8a;
+            --accent-1: #43cea2;
+            --accent-2: #185a9d;
+            --accent-3: #667eea;
+            --accent-4: #764ba2;
+            --error: #d64545;
+            --border: rgba(31, 60, 136, 0.12);
+            --shadow: 0 8px 32px rgba(31, 38, 135, 0.18);
+            --shadow-strong: 0 10px 26px rgba(0, 0, 0, 0.16);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(135deg, var(--bg-1), var(--bg-2));
+            color: var(--text-primary);
+        }
+
+        header {
+            width: 100%;
+            padding: 14px 20px;
+            background: rgba(255, 255, 255, 0.28);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.08);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+            display: flex;
+            justify-content: center;
+        }
+
+        .header-container {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+
+            /* Added for better vertical spacing */
+            padding: 4px 0;
+        }
+
+        .header-icon {
+            color: var(--accent-3);
+            filter: drop-shadow(0 4px 6px rgba(102, 126, 234, 0.3));
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .header-text {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+
+            /* Added spacing between title and subtitle */
+            justify-content: center;
+        }
+
+        .header-text h1 {
+            font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+            font-weight: 800;
+            margin: 0;
+            background: linear-gradient(135deg, var(--accent-2), var(--accent-4));
+
+            background-clip: text;
+            -webkit-background-clip: text;
+
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+
+            letter-spacing: -0.5px;
+
+            /* Fixed overlap issue */
+            line-height: 1.25;
+        }
+
+        .header-text .subtitle {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--accent-1);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+
+            /* Increased spacing */
+            margin-top: 6px;
+
+            /* Prevent text squeezing */
+            line-height: 1.2;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+
+        main {
+            display: flex;
+            flex: 1;
+            gap: 1.2rem;
+            width: min(1400px, calc(100% - 2rem));
+            margin: 0 auto;
+            padding: 0.9rem 0;
+        }
+
+        .upload-section,
+        .results-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        .preview-container,
+        .controls-card,
+        .strategy-card {
+            background: var(--glass);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 22px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(12px);
+        }
+
+        .preview-container {
+            min-height: 320px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            border: 2px dashed rgba(31, 60, 136, 0.18);
+            transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .preview-container:hover {
+            transform: translateY(-2px);
+        }
+
+        .preview-container.dragover {
+            border-color: var(--accent-2);
+            background: rgba(255, 255, 255, 0.46);
+        }
+
+        #preview-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: none;
+            border-radius: 18px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+        }
+
+        .upload-placeholder {
+            text-align: center;
+            color: var(--text-secondary);
+            padding: 1.5rem;
+        }
+
+        .upload-placeholder p {
+            margin-top: 0.5rem;
+            font-size: 0.95rem;
+        }
+
+        .controls-card {
+            padding: 0.85rem;
+        }
+
+        .actions {
+            display: flex;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+            align-items: stretch;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 999px;
+            padding: 0.75rem 1.2rem;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.2s ease;
+            color: white;
+        }
+
+        .btn:hover {
+            transform: scale(1.03);
+            box-shadow: var(--shadow-strong);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-upload {
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+        }
+
+        .btn-generate {
+            flex: 1;
+            min-width: 240px;
+            background: linear-gradient(135deg, var(--accent-3), var(--accent-4));
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #7f8cff, #5c6ac4);
+            min-width: 120px;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.15rem 0.3rem;
+        }
+
+        .results-header h2 {
+            font-size: clamp(1.3rem, 2vw, 1.9rem);
+            color: #1f3c88;
+        }
+
+        .latency {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.8rem;
+        }
+
+        .strategy-card {
+            padding: 0.9rem 1rem;
+            transition: transform 0.2s ease;
+        }
+
+        .strategy-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .strategy-label {
+            display: inline-block;
+            font-size: 0.76rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #185a9d;
+            margin-bottom: 0.6rem;
+        }
+
+        .caption-text {
+            font-size: 1.05rem;
+            line-height: 1.7;
+            color: #2f3b52;
+            white-space: pre-wrap;
+        }
+
+        .loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.38);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 1rem;
+            z-index: 10;
+        }
+
+        .loading-overlay p {
+            font-weight: 600;
+            color: #1f3c88;
+        }
+
+        .spinner {
+            width: 42px;
+            height: 42px;
+            border: 4px solid rgba(31, 60, 136, 0.18);
+            border-top: 4px solid #43cea2;
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #error-msg {
+            color: var(--error);
+            font-size: 0.92rem;
+            margin-top: 0.25rem;
+            display: none;
+            padding-left: 0.2rem;
+        }
+
+        .hint {
+            margin-top: 0.85rem;
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+            line-height: 1.5;
+        }
+        
+        /* --- NEW FOOTER STYLES --- */
+        footer {
+            text-align: center;
+            padding: 0.3rem;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(8px);
+            border-top: 1px solid rgba(255, 255, 255, 0.4);
+            margin-top: auto;
+        }
+
+        @media (max-width: 1024px) {
+            main {
+                flex-direction: column;
+            }
+        }
+
+        @media (max-width: 480px) {
+            header {
+                padding: 18px 14px;
+            }
+
+            main {
+                width: min(100% - 1rem, 1400px);
+                margin: 1rem auto;
+            }
+
+            .btn-generate,
+            .btn-secondary {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-container">
+            <svg class="header-icon" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+                <path d="M16 5l3 3-3 3" />
+            </svg>
+            <div class="header-text">
+                <h1>Image Captioner</h1>
+                <span class="subtitle">Powered by CLIP & GPT-2</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="upload-section">
+            <div class="preview-container" id="drop-zone">
+                <div class="loading-overlay" id="loader">
+                    <div class="spinner"></div>
+                    <p>Generating captions...</p>
+                </div>
+                <img id="preview-img" alt="Preview">
+                <div class="upload-placeholder" id="placeholder">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #7b8aa8; margin-bottom: 1rem;">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <circle cx="8.5" cy="8.5" r="1.5"/>
+                        <polyline points="21 15 16 10 5 21"/>
+                    </svg>
+                    <p>Drag and drop an image here</p>
+                    <p>or</p>
+                    <button class="btn btn-upload" id="browse-btn">Browse Files</button>
+                    <input type="file" id="file-input" hidden accept="image/*">
+                </div>
+            </div>
+            <div class="controls-card">
+                <div class="actions">
+                    <button class="btn btn-generate" id="generate-btn" disabled>Generate Captions</button>
+                    <button class="btn btn-secondary" id="clear-btn">Clear</button>
+                </div>
+                <p class="hint">Upload an image, then generate captions to see greedy decoding and multiple beam-width outputs side by side.</p>
+            </div>
+            <div id="error-msg"></div>
+        </section>
+
+        <section class="results-section">
+            <div class="results-header">
+                <h2>Decoding Comparison</h2>
+                <div class="latency" id="latency-display"></div>
+            </div>
+            <div class="comparison-grid" id="results-container">
+                <div class="strategy-card">
+                    <span class="strategy-label">Greedy (k=1)</span>
+                    <p class="caption-text" id="caption-greedy">Waiting for input...</p>
+                </div>
+                <div class="strategy-card">
+                    <span class="strategy-label">Beam Search (k=3)</span>
+                    <p class="caption-text" id="caption-beam_3">Waiting for input...</p>
+                </div>
+                <div class="strategy-card">
+                    <span class="strategy-label">Beam Search (k=5)</span>
+                    <p class="caption-text" id="caption-beam_5">Waiting for input...</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- NEW FOOTER HTML -->
+    <footer>
+        <p>
+        Copyright © <span id="year">2026</span> | 
+        Made with <span role="img" aria-label="love">❤️</span> by <strong>Arindam</strong>
+        </p>
+    </footer>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const browseBtn = document.getElementById('browse-btn');
+        const generateBtn = document.getElementById('generate-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const previewImg = document.getElementById('preview-img');
+        const placeholder = document.getElementById('placeholder');
+        const loader = document.getElementById('loader');
+        const errorMsg = document.getElementById('error-msg');
+        const latencyDisplay = document.getElementById('latency-display');
+
+        let selectedFile = null;
+
+        browseBtn.addEventListener('click', () => fileInput.click());
+        clearBtn.addEventListener('click', resetUI);
+        generateBtn.addEventListener('click', () => {
+            if (!selectedFile) {
+                showError('Please upload an image first.');
+                return;
+            }
+            predict(selectedFile);
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) handleFile(files[0]);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+
+        async function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showError('Please upload an image file.');
+                return;
+            }
+
+            selectedFile = file;
+            generateBtn.disabled = false;
+            clearError();
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImg.src = e.target.result;
+                previewImg.style.display = 'block';
+                placeholder.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function predict(file) {
+            loader.style.display = 'flex';
+            errorMsg.style.display = 'none';
+            generateBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || 'Failed to process image');
+                }
+
+                const data = await response.json();
+                displayResults(data);
+            } catch (err) {
+                showError(err.message);
+            } finally {
+                loader.style.display = 'none';
+                generateBtn.disabled = !selectedFile;
+            }
+        }
+
+        function displayResults(data) {
+            data.results.forEach(res => {
+                const element = document.getElementById(`caption-${res.strategy}`);
+                if (element) {
+                    element.textContent = res.caption;
+                }
+            });
+            latencyDisplay.textContent = data.latency ? `Inference latency: ${data.latency}` : '';
+        }
+
+        function resetUI() {
+            selectedFile = null;
+            fileInput.value = '';
+            previewImg.src = '';
+            previewImg.style.display = 'none';
+            placeholder.style.display = 'block';
+            document.getElementById('caption-greedy').textContent = 'Waiting for input...';
+            document.getElementById('caption-beam_3').textContent = 'Waiting for input...';
+            document.getElementById('caption-beam_5').textContent = 'Waiting for input...';
+            latencyDisplay.textContent = '';
+            generateBtn.disabled = true;
+            clearError();
+        }
+
+        function showError(msg) {
+            errorMsg.textContent = msg;
+            errorMsg.style.display = 'block';
+        }
+
+        function clearError() {
+            errorMsg.textContent = '';
+            errorMsg.style.display = 'none';
+        }
+    </script>
+</body>
+</html>

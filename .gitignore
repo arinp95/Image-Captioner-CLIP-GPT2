@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Model checkpoints and generated artifacts
+clip_gpt2_model_checkpoints/
+clip_prepared_data/
+clip_gpt2_evaluation_results/
+
+# Nested local repo metadata
+image-captioner-clip-gpt2/
+image-captioner-clip-gpt2-clean/
